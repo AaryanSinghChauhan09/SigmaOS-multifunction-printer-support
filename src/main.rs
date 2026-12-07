@@ -1,164 +1,84 @@
-//! SigmaOS-multifunction-printer-support — CLI over the persistent support store.
+//! SigmaOS-multifunction-printer-support — CLI over real MFP detection.
 //!
 //! Commands:
-//!   support add <id> <name> [kind] [detail]
-//!   support list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_MULTIFUNCTION_PRINTER_SUPPORT_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/multifunction-printer-support.db`.
+//!   detect              correlate scanners + printers into MFPs
+//!   scanners            list SANE scanner devices (scanimage -L)
+//!   printers            list CUPS device URIs (lpinfo -v)
+//!   find [secs]         bounded sane-find-scanner bus scan (default 30s)
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use multifunction_printer_support::{Event, MultifunctionPrinterSupport, Support};
+use multifunction_printer_support::{detect_all, find_scanner_buses, printers, scanners};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-multifunction-printer-support: {msg}");
-    ExitCode::FAILURE
+    eprintln!("sigmaos-multifunction: {msg}");
+    ExitCode::from(1)
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-multifunction-printer-support [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 support add <id> <name> [kind] [detail]\n\
-         \x20 support list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
-    std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_MULTIFUNCTION_PRINTER_SUPPORT_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/multifunction-printer-support.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME").ok().map(|h| {
-                PathBuf::from(h).join(".local/state/sigmaos/multifunction-printer-support.db")
-            })
-        })
-        .unwrap_or_else(|| PathBuf::from("multifunction-printer-support.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+fn usage() -> ExitCode {
+    eprintln!("usage: sigmaos-multifunction <detect|scanners|printers|find [secs]>");
+    ExitCode::from(2)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
-    }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let Some(cmd) = args.first() else {
+        return usage();
     };
-    let mut store = match MultifunctionPrinterSupport::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "support" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_support(Support {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    match cmd.as_str() {
+        "detect" => match detect_all() {
+            Ok(mfps) => {
+                if mfps.is_empty() {
+                    println!("(no multifunction devices detected)");
                 }
-            }
-            Some("list") => {
-                for it in store.supports() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
+                for m in mfps {
+                    println!(
+                        "{} ip={} print_uris={} scanners={}",
+                        m.name,
+                        m.ip.as_deref().unwrap_or("-"),
+                        m.print_uris.len(),
+                        m.scanners.len()
+                    );
+                    for u in &m.print_uris {
+                        println!("    print: {u}");
+                    }
+                    for s in &m.scanners {
+                        println!("    scan:  [{}] {} ({})", s.backend, s.uri, s.description);
+                    }
                 }
+                ExitCode::SUCCESS
             }
-            _ => usage(),
+            Err(e) => fail(format!("detection failed: {e}")),
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "scanners" => match scanners() {
+            Ok(devs) => {
+                for d in devs {
+                    println!("[{}] {} — {}", d.backend, d.uri, d.description);
                 }
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(format!("scanimage -L failed: {e}")),
         },
-        "stats" => {
-            println!("supports: {}", store.support_count());
-            println!("events: {}", store.event_count());
+        "printers" => match printers() {
+            Ok(devs) => {
+                for d in devs {
+                    println!("{:<8} {}", d.class, d.uri);
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(format!("lpinfo -v failed: {e}")),
+        },
+        "find" => {
+            let secs = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(30);
+            match find_scanner_buses(Duration::from_secs(secs)) {
+                Ok(out) => {
+                    print!("{out}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(format!("sane-find-scanner failed: {e}")),
+            }
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
