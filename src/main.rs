@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-multifunction-printer-support — CLI over real MFP detection.
 //!
 //! Commands:
