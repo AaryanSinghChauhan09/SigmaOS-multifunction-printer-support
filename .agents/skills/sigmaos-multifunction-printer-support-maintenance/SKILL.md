@@ -1,6 +1,6 @@
 ---
 name: sigmaos-multifunction-printer-support-maintenance
-description: Maintain SigmaOS-multifunction-printer-support (system): Multifunction Printer Support
+description: "Maintain SigmaOS-multifunction-printer-support (system): Multifunction Printer Support"
 ---
 
 # SigmaOS-multifunction-printer-support Maintenance & Parity Skill
