@@ -7,7 +7,7 @@ description = "Multifunction Printer Support"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-multifunction-printer-support"]
 depends_on = []
 
 [maturity]
