@@ -3,7 +3,7 @@ name = "SigmaOS-multifunction-printer-support"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS multifunction-printer-support component - printing"
+description = "Multifunction Printer Support"
 
 [lib]
 name = "multifunction_printer_support"
