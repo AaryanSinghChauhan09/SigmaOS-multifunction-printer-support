@@ -3,7 +3,7 @@ name = "SigmaOS-multifunction-printer-support"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Multifunction Printer Support"
+description = "Real MFP detection."
 
 [lib]
 name = "multifunction_printer_support"
