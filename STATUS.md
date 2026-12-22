@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Multifunction Printer Support
+- **Description:** Real MFP detection.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-multifunction-printer-support` · Version `0.1.0` · Kind `printing` · Category `Printing`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

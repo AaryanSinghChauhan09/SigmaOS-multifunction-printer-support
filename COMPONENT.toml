@@ -3,7 +3,7 @@ name = "SigmaOS-multifunction-printer-support"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Multifunction Printer Support"
+description = "Real MFP detection."
 upstream = []
 
 [contract]

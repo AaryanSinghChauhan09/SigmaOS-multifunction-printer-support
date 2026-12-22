@@ -1,6 +1,6 @@
 # SigmaOS-multifunction-printer-support Component Wiki
 
-Multifunction Printer Support
+Real MFP detection.
 
 ## Component contract
 

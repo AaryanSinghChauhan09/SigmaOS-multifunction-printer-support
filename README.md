@@ -1,6 +1,6 @@
 # SigmaOS-multifunction-printer-support
 
-- **Description:** Multifunction Printer Support
+- **Description:** Real MFP detection.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~411 non-empty LOC
 - **Tests:** `tests/` present

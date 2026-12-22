@@ -1,10 +1,10 @@
 # SigmaOS-multifunction-printer-support
 
-Multifunction Printer Support
+Real MFP detection.
 
 ## Overview
 
-`SigmaOS-multifunction-printer-support` — Multifunction Printer Support. It follows the fleet-wide
+`SigmaOS-multifunction-printer-support` — Real MFP detection.. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
