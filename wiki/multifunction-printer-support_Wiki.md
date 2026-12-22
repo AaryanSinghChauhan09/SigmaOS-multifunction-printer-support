@@ -4,7 +4,7 @@ Multifunction Printer Support
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-multifunction-printer-support`
 - **Maturity:** Implemented
 - **Language:** rust
 
